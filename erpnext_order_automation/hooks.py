@@ -44,7 +44,10 @@ required_apps = ["erpnext", "otp_generation"]
 
 # include js in doctype views
 # doctype_js = {"doctype" : "public/js/doctype.js"}
-doctype_js = {"Sales Order": "public/js/sales_order.js"}
+doctype_js = {
+    "Sales Order": ["public/js/sales_order.js", "public/js/order_packed.js"],
+    "Sales Invoice": "public/js/order_packed.js",
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
