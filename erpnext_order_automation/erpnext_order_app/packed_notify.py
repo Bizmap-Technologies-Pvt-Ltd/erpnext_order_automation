@@ -7,8 +7,8 @@ bot.space templates:
 * /webhook/order-packed  -> b2b_order_packed_utility
     {{1}} Sales Order number
 * /webhook/order-shipped -> b2b_order_shipped_utility
-    {{1}} Sales Order number  {{2}} mode of transport (By Air / By Sea ...)
-    {{3}} flight / vessel     {{4}} AWB no. (air) or BL no. (sea)
+    {{1}} Sales Order number  {{2}} Pre Carriage by (By Air / By Sea ...)
+    {{3}} flight / vessel     {{4}} Flight No. / Vessel No.
 
 Nothing here runs automatically. Marketplace (Unicommerce / Shopify) documents are
 refused, and a document that was already sent asks for confirmation before
@@ -26,7 +26,6 @@ SHIPPED_WEBHOOK = "https://n8n.bizmap.in/webhook/order-shipped"
 PACKED_PREFIX = "Order Packed WhatsApp sent"
 SHIPPED_PREFIX = "Order Shipped WhatsApp sent"
 
-MODE_TEXT = {"Air": "By Air", "Ship": "By Sea", "Road": "By Road", "Rail": "By Rail"}
 
 
 def _is_marketplace(doc) -> bool:
@@ -104,23 +103,28 @@ def post_order_shipped(phone: str, variables: list, reference: str = "") -> dict
 
 
 def build_shipped_variables(doc) -> list:
-	"""[order no., mode, flight / vessel, AWB or BL]. Throws naming whatever is missing."""
-	mode_raw = _clean(doc.get("mode_of_transport"))
-	mode = MODE_TEXT.get(mode_raw, "")
+	"""[order no., mode, flight / vessel, flight no. / vessel no.]. Throws naming whatever is missing.
+
+	Mapping: mode = Pre Carriage by (BY SEA -> "By Sea"), vessel = Vessel No/Name,
+	last = Flight No. / Vessel No. (falls back to AWB no. for air, BL no. otherwise, for
+	invoices filled in before that field existed).
+	"""
+	mode = _clean(doc.get("pre_carriage_by")).title()
 	order_no = _sales_order_name(doc)
 	vessel = _clean(doc.get("vessel_no"))
+	flight_vessel_no = _clean(doc.get("custom_flight_no__vessel_no"))
 	awb = _clean(doc.get("custom_awb_no"))
 	bl = _clean(doc.get("bl_no"))
-	# air: AWB first, sea (and everything else): BL first; use the other if the first is empty
-	reference_no = (awb or bl) if mode_raw == "Air" else (bl or awb)
+	fallback = (awb or bl) if mode.upper() == "BY AIR" else (bl or awb)
+	reference_no = flight_vessel_no or fallback
 
 	missing = [
 		label
 		for label, value in (
 			(_("Sales Order on the invoice"), order_no),
-			(_("Mode of Transport"), mode),
+			(_("Pre Carriage by"), mode),
 			(_("Vessel No/Name"), vessel),
-			(_("AWB No (air) / BL No (sea)"), reference_no),
+			(_("Flight No. / Vessel No."), reference_no),
 		)
 		if not value
 	]
